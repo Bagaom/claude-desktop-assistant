@@ -6,6 +6,20 @@ It is an experiment in making an AI agent feel like a presence on your machine i
 
 > Status: working prototype, developed daily on Windows 11 ARM64. Windows only. The UI is currently in Ukrainian; the agent replies in whatever language you speak to it.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/chat.png" alt="Chat with live status line and collapsed tool actions" width="340">
+</p>
+
+The character reacts to what the agent is doing:
+
+| Walking | Thinking | Asleep | Asking permission | Drop target | Error |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/pet-walk.png" width="90"> | <img src="docs/pet-think.png" width="90"> | <img src="docs/pet-sleep.png" width="90"> | <img src="docs/pet-ask.png" width="90"> | <img src="docs/pet-drop.png" width="90"> | <img src="docs/pet-error.png" width="90"> |
+
+The chat shows a status line (here: *waiting for you*), collapses the agent's tool calls into one line you can expand, keeps its history across restarts, and has a voice/dictation bar at the bottom.
+
 ## What it does
 
 - **Full Claude Code in a character.** Runs a persistent Claude Code process through the Agent SDK (all tools, `CLAUDE.md`, memory, skills, your MCP servers), with a permission layer: ask for everything / ask only for risky commands / no prompts.
