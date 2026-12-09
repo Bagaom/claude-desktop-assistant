@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  :root{--bg:#1a1716;--card:#26211f;--card2:#2f2926;--line:#3a332f;--txt:#f5efe9;--dim:#a39b94;--acc:#d97757;--acc2:#e8957a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:transparent;font:14px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--txt)}
+  .win{height:100%;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  header{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line);-webkit-app-region:drag;background:linear-gradient(180deg,#221d1b,#1a1716)}
+  header .dot{width:9px;height:9px;border-radius:2px;background:var(--acc);box-shadow:0 0 0 3px rgba(217,119,87,.18)}
+  header .dot.busy{animation:pulse 1s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .st{font-size:11px;color:var(--dim);white-space:nowrap;max-width:48%;overflow:hidden;text-overflow:ellipsis;padding:2px 8px;border-radius:999px;border:1px solid var(--line);-webkit-app-region:no-drag}
+  .st.think{color:#fff;border-color:var(--acc);background:rgba(217,119,87,.22)}
+  .st.wait{color:#fde68a;border-color:#a16207}
+  .st.bad{color:#fca5a5;border-color:#7f1d1d}
+  header b{flex:1;font-size:13px;font-weight:600;letter-spacing:.02em}
+  header small{color:var(--dim);font-size:11px;margin-left:6px;font-weight:400}
+  header button{-webkit-app-region:no-drag;background:none;border:0;color:var(--dim);cursor:pointer;font-size:13px;width:28px;height:28px;border-radius:8px}
+  header button:hover{background:var(--card);color:var(--txt)}
+  #log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .m{max-width:88%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word;animation:in .18s ease-out both}
+  @keyframes in{from{opacity:0;transform:translateY(4px)}}
+  .me{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+  .bot{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .tool{align-self:flex-start;color:var(--dim);font-size:11.5px;font-family:"Cascadia Mono",Consolas,monospace;max-width:100%}
+  .acts{align-self:stretch;font:11.5px "Cascadia Mono",Consolas,monospace;color:var(--dim)}
+  .acts summary{cursor:pointer;list-style:none;display:flex;gap:6px;align-items:center;padding:3px 8px;border-radius:8px;width:max-content;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .acts summary::-webkit-details-marker{display:none}
+  .acts summary:hover{background:var(--card);color:var(--txt)}
+  .acts summary::before{content:'▸';transition:transform .15s}
+  .acts[open] summary::before{transform:rotate(90deg)}
+  .acts .list{margin:4px 0 2px 8px;padding:6px 10px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:4px}
+  .acts .list div{white-space:pre-wrap;word-break:break-word;color:#cfc6bf}
+  .err{align-self:flex-start;color:#f87171;font-size:13px}
+  .ask{align-self:stretch;background:#33241e;border:1px solid var(--acc);border-radius:12px;padding:10px 12px}
+  .ask pre{margin:6px 0 10px;white-space:pre-wrap;font:12px "Cascadia Mono",Consolas,monospace;color:var(--dim)}
+  .ask button{margin-right:6px;padding:6px 16px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+  .yes{background:var(--acc);color:#fff}.no{background:var(--line);color:var(--txt)}
+  .empty{margin:auto;text-align:center;color:var(--dim);font-size:13px;line-height:1.7}
+  .empty b{color:var(--txt);display:block;font-size:15px;margin-bottom:4px}
+  footer{border-top:1px solid var(--line);padding:10px 10px 8px;background:#1d1918}
+  .row{display:flex;gap:6px;align-items:flex-end}
+  #files{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+  #files:empty{display:none}
+  #files span{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px 8px;font-size:12px;color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+  #files span:hover{border-color:var(--acc)}
+  body.drag footer{outline:2px dashed var(--acc);outline-offset:-4px}
+  textarea{flex:1;resize:none;overflow-y:hidden;min-height:40px;max-height:140px;background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:9px 11px;font:inherit;outline:none}
+  textarea:focus{border-color:var(--acc)}
+  .ib{width:40px;height:40px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);cursor:pointer;display:grid;place-items:center}
+  .ib:hover{background:var(--card2)}
+  .ib svg{width:18px;height:18px}
+  #mic.on{background:#dc2626;border-color:#dc2626;animation:pulse 1.2s infinite}
+  #mic.wait{opacity:.6}
+  #go{background:var(--acc);border-color:var(--acc);color:#fff}
+  #go.stop{background:var(--card2);border-color:var(--line)}
+  .bar{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .chip{position:relative;display:flex;align-items:center;gap:4px;height:25px;padding:0 8px;white-space:nowrap;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--dim);font-size:11.5px;cursor:pointer;user-select:none}
+  .chip:hover{color:var(--txt);border-color:#4a423d}
+  .chip select{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .earS{margin-left:8px;font-size:11.5px;color:#fca5a5}
+  .earS.listen::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;margin-right:5px;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .chip.on{color:#fff;background:rgba(217,119,87,.22);border-color:var(--acc)}
+  .chip.warn{color:#fca5a5;border-color:#7f1d1d;background:rgba(127,29,29,.25)}
+  .chip svg{width:13px;height:13px}
+</style></head>
+<body><div class="win">
+<header><span class="dot" id="dot"></span><b>Claude<small id="sub"></small></b><span id="earS" class="earS"></span><span id="st" class="st"></span>
+  <button id="newb" title="Нова розмова">＋</button>
+  <button id="hideb" title="Сховати (Esc)">✕</button>
+</header>
+<div id="log"><div class="empty" id="empty"><b>Я тут.</b>Пиши, тисни мікрофон або просто скажи «Клод, …».<br>«Пам'ятаєш, ми робили…» знайду сесію.</div></div>
+<footer>
+  <div id="files"></div>
+  <input type="file" id="pick" multiple hidden>
+  <div class="row">
+    <button class="ib" id="clip" title="Додати файли (або перетягни у вікно)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.3-8.3"/></svg>
+    </button>
+    <button class="ib" id="mic" title="Голос: натисни, говори, натисни ще раз">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <textarea id="in" rows="1" placeholder="Що робимо?"></textarea>
+    <button class="ib" id="go" title="Надіслати (Enter)">
+      <svg id="goi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+  <div class="bar">
+    <label class="chip" title="Модель"><span id="modelL"></span>
+      <select id="model">
+        <option value="claude-opus-5-5">Opus 5.5</option>
+        <option value="claude-sonnet-5-5">Sonnet 5.5</option>
+        <option value="claude-haiku-5-5">Haiku 5.5</option>
+        <option value="claude-fable-5-2">Fable 5.2</option>
+      </select></label>
+    <label class="chip" title="Інтенсивність мислення"><span id="effortL"></span>
+      <select id="effort">
+        <option value="low">Легко</option>
+        <option value="medium">Середньо</option>
+        <option value="high">Глибоко</option>
+        <option value="xhigh">Дуже глибоко</option>
+        <option value="max">Максимум</option>
+      </select></label>
+    <label class="chip" id="safetyC" title="Режим безпеки"><span id="safetyL"></span>
+      <select id="safety">
+        <option value="all">Питати все</option>
+        <option value="danger">Питати ризиковане</option>
+        <option value="none">Без дозволів</option>
+      </select></label>
+    <span class="chip" id="dictC" title="Диктовка Windows (Win+H): текст з'являється в полі живцем. Гаряча клавіша: Ctrl+Пробіл">⌨ Диктовка</span>
+    <span class="chip" id="loopC" title="Loop: працює колами, доки не виконає (до 12 кіл)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>Loop</span>
+    <span class="chip" id="voiceC" title="Відповідати голосом (локально, без токенів)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></span>
+    <span class="chip" id="learnC" title="Навчити нову команду: напиши назву в полі і тисни; потім покажи руками і тисни ще раз">⏺ Навчити</span>
+    <span class="chip" id="wakeC" title="Слухати слово «Клод» постійно (локально, без токенів)">👂 Клод</span>
+    <span class="chip" id="talkC" title="Рація: натиснув і говориш (паузи можна), натиснув ще раз і він одразу береться до роботи. Не вимкнув: після 3 с тиші відправить сам і слухатиме далі">💬 Розмова</span>
+    <label class="chip" title="Мова, якою ти говориш у мікрофон"><span id="langL"></span>
+      <select id="sttLang">
+        <option value="ru">🎙 RU</option>
+        <option value="uk">🎙 UK</option>
+        <option value="auto">🎙 Авто (повільніше)</option>
+      </select></label>
+  </div>
+</footer>
+</div>
+<script>
+const $ = (id) => document.getElementById(id)
+const log = $('log'), inp = $('in')
+
+// ---------- рядок стану ----------
+let stTimer = null
+function setSt(text, cls = '') { const e = $('st'); e.textContent = text; e.className = 'st ' + cls }
+
+// ---------- історія чату переживає перезапуск ----------
+const HIST = 'chat-hist'
+try {
+  const h = localStorage.getItem(HIST)
+  if (h) { log.innerHTML = h; log.querySelectorAll('.ask').forEach((e) => e.remove()); log.scrollTop = log.scrollHeight }
+} catch {}
+let histT = null
+new MutationObserver(() => {
+  clearTimeout(histT)
+  histT = setTimeout(() => {
+    try {
+      const keep = [...log.children].filter((e) => !e.classList.contains('ask')).slice(-150)
+      let html = keep.map((e) => e.outerHTML).join('')
+      while (html.length > 300000 && keep.length > 10) { keep.shift(); html = keep.map((e) => e.outerHTML).join('') }
+      localStorage.setItem(HIST, html)
+    } catch {}
+  }, 600)
+}).observe(log, { childList: true, subtree: true, characterData: true })
+let S = {}, busy = false
+const SHORT = {
+  effort: { low: '◔ Легко', medium: '◑ Середньо', high: '◕ Глибоко', xhigh: '● Дуже', max: '● Макс' },
+  safety: { all: '🛡 Питати все', danger: '🛡 Ризиковане', none: '⚠ Без дозволів' },
+  sttLang: { ru: '🎙 RU', uk: '🎙 UK', auto: '🎙 Авто' },
+}
+
+// ---------- налаштування ----------
+function paint() {
+  for (const k of ['model', 'effort', 'safety', 'sttLang']) {
+    $(k).value = S[k]
+    const lab = { model: 'modelL', effort: 'effortL', safety: 'safetyL', sttLang: 'langL' }[k]
+    $(lab).textContent = SHORT[k]?.[S[k]] || $(k).selectedOptions[0]?.textContent || S[k]
+  }
+  $('safetyC').classList.toggle('warn', S.safety === 'none')
+  $('loopC').classList.toggle('on', !!S.loop)
+  $('voiceC').classList.toggle('on', !!S.voice)
+  $('wakeC').classList.toggle('on', !!S.wake)
+  $('talkC').classList.toggle('on', !!S.talk)
+  $('wave').style.display = S.voice ? '' : 'none'
+  $('sub').textContent = ' · ' + $('modelL').textContent
+}
+async function set(patch) { S = await volt.settings(patch); paint() }
+for (const k of ['model', 'effort', 'safety', 'sttLang']) $(k).onchange = (e) => set({ [k]: e.target.value })
+$('loopC').onclick = () => set({ loop: !S.loop })
+$('wakeC').onclick = () => set({ wake: !S.wake })
+$('talkC').onclick = () => set({ talk: !S.talk })
+volt.on('settings', (s) => { S = s; paint() })
+volt.on('ear-status', (s) => { const e = $('earS'); e.className = 'earS ' + s; e.textContent = s === 'listen' ? 'Слухаю…' : s === 'stt' ? 'Розпізнаю…' : '' })
+let learning = false
+$('learnC').onclick = () => {
+  learning = !learning
+  $('learnC').classList.toggle('warn', learning); $('learnC').textContent = learning ? '■ Зберегти' : '⏺ Навчити'
+  volt.learn(learning ? inp.value.trim() : '')
+  if (learning) { inp.value = ''; grow() }
+}
+$('voiceC').onclick = () => { if (S.voice) stopAudio(); set({ voice: !S.voice }) }
+volt.settings().then((s) => { S = s; paint() })
+
+// ---------- чат ----------
+// Чернетка не зникає: зберігається поки не надіслано
+inp.value = localStorage.getItem('chernetka') || ''
+const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 140) + 'px' }
+inp.addEventListener('input', () => { localStorage.setItem('chernetka', inp.value); grow() })
+
+function add(cls, text) {
+  $('empty')?.remove()
+  const d = document.createElement('div'); d.className = 'm ' + cls; d.textContent = text
+  log.appendChild(d); log.scrollTop = log.scrollHeight; return d
+}
+function setBusy(b) {
+  busy = b; setSt(b ? 'думаю…' : 'чекаю на тебе', b ? 'think' : ''); $('dot').classList.toggle('busy', b); $('go').classList.toggle('stop', b)
+  $('goi').innerHTML = b ? '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>' : '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  $('go').title = b ? 'Зупинити' : 'Надіслати (Enter)'
+}
+// Файли: перетягнути у вікно або скріпка. Агент отримує повні шляхи й відкриває їх сам.
+let attached = []
+function renderFiles() {
+  const box = $('files'); box.innerHTML = ''
+  attached.forEach((p, i) => {
+    const s = document.createElement('span'); s.title = p + '\n(клік: прибрати)'
+    s.textContent = '📎 ' + p.split(/[\\/]/).pop() + '  ✕'
+    s.onclick = () => { attached.splice(i, 1); renderFiles() }
+    box.appendChild(s)
+  })
+}
+function addFiles(list) {
+  for (const f of list) { const p = volt.pathOf(f); if (p && !attached.includes(p)) attached.push(p) }
+  renderFiles(); inp.focus()
+}
+for (const ev of ['dragenter', 'dragover']) document.addEventListener(ev, (e) => { e.preventDefault(); document.body.classList.add('drag') })
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag') })
+document.addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drag'); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files) })
+$('clip').onclick = () => $('pick').click()
+$('pick').onchange = (e) => { addFiles(e.target.files); e.target.value = '' }
+async function send(text, opts) {
+  text = text.trim()
+  if ((!text && !attached.length) || busy) return
+  stopAudio()
+  if (attached.length) {
+    text = (text || 'Подивись на ці файли.') + '\n\nФайли від користувача (відкрий їх за шляхами):\n' + attached.map((p) => '- ' + p).join('\n')
+    attached = []; renderFiles()
+  }
+  add('me', text); inp.value = ''; grow(); localStorage.removeItem('chernetka')
+  setBusy(true)
+  const r = await volt.send(text, opts)
+  setBusy(false)
+  if (r?.error) add('err', r.error)
+}
+inp.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(inp.value) }
+  if (e.key === 'Escape') volt.hide()
+})
+$('go').onclick = () => busy ? volt.stop() : send(inp.value)
+$('hideb').onclick = () => volt.hide()
+const dictate = () => { inp.focus(); volt.dictate() }
+$('dictC').onclick = dictate
+document.addEventListener('keydown', (e) => { if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); dictate() } })
+$('newb').onclick = () => { volt.newSession(); log.innerHTML = ''; add('tool', '· нова розмова') }
+
+volt.on('reply', (t) => add('bot', t.replace(/\n?ГОТОВО\s*$/, '\n✓ готово')))
+// Дії агента згортаються в одну лінію «▸ N дій · остання», клік розгортає повний список
+let acts = null
+function addAct(t) {
+  $('empty')?.remove()
+  if (!acts || acts.nextSibling) {
+    acts = document.createElement('details'); acts.className = 'acts'
+    acts.innerHTML = '<summary></summary><div class="list"></div>'
+    log.appendChild(acts)
+  }
+  const line = document.createElement('div'); line.textContent = t
+  acts.querySelector('.list').appendChild(line)
+  const n = acts.querySelector('.list').children.length
+  const name = t.split(' ')[0]
+  if (busy) setSt('⚙ ' + name, 'think')
+  acts.querySelector('summary').textContent = (n > 1 ? n + ' дій · ' : '') + name
+  log.scrollTop = log.scrollHeight
+}
+volt.on('tool', addAct)
+volt.on('focus-input', () => inp.focus())
+volt.on('drop-in', ({ paths = [], text = '' }) => {
+  for (const p of paths) if (!attached.includes(p)) attached.push(p)
+  renderFiles()
+  if (text) { inp.value = (inp.value ? inp.value + '\n' : '') + text; grow() }
+  inp.focus()
+  add('tool', '· від звірка: ' + (paths.length ? 'файлів/папок ' + paths.length : '') + (paths.length && text ? ' і ' : '') + (text ? 'текст' : '') + '. Допиши, що з цим робити, і надішли.')
+})
+volt.on('busy', (b) => { if (b !== busy) setBusy(b) })
+volt.on('boot', (b) => {
+  const hm = new Date(b.at).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
+  if (b.kind === 'reload') { add('tool', '· вікно оновлено о ' + hm + ' без перезапуску, історія на місці'); return }
+  add('tool', '🔄 Перезапущено о ' + hm + (b.reason ? ': ' + b.reason : '') + '. Історія збережена.')
+  if (b.interrupted?.prompt) {
+    const d = document.createElement('div'); d.className = 'ask'
+    d.innerHTML = '<b>⚠️ Мене обірвало посеред задачі</b><pre></pre><button class="yes">Продовжити</button><button class="no">Не треба</button>'
+    d.querySelector('pre').textContent = b.interrupted.prompt
+    d.querySelector('.yes').onclick = () => { d.remove(); send('Тебе перезапустили посеред задачі. Продовжи з місця зупинки, спершу перевір, що вже зроблено. Задача була: ' + b.interrupted.prompt) }
+    d.querySelector('.no').onclick = () => d.remove()
+    log.appendChild(d); log.scrollTop = log.scrollHeight
+    setSt('⚠️ обірвано, чекаю рішення', 'bad')
+  }
+})
+setSt('чекаю на тебе')
+volt.on('external', (t) => send('🎙 ' + t, { voice: true }))
+volt.on('heard-line', (t) => { if (t) addAct(t) })
+volt.on('ask', ({ id, text }) => {
+  const d = document.createElement('div'); d.className = 'ask'
+  d.innerHTML = '<b>Можна?</b><pre></pre><button class="yes">Так</button><button class="no">Ні</button>'
+  d.querySelector('pre').textContent = text
+  const done = (ok) => { volt.answer(id, ok); setSt(ok ? '⚙ виконую…' : 'думаю…', 'think'); d.replaceWith(Object.assign(document.createElement('div'), { className: 'm tool', textContent: ok ? '· дозволено' : '· заборонено' })) }
+  d.querySelector('.yes').onclick = () => done(true)
+  d.querySelector('.no').onclick = () => done(false)
+  log.appendChild(d); log.scrollTop = log.scrollHeight
+  setSt('⏸ чекаю твого дозволу', 'wait')
+})
+
+// ---------- голос: відтворення черги шматків ----------
+const queue = []; let playing = null
+function playNext() {
+  if (playing || !queue.length) { if (!playing) volt.speaking(false); return }
+  const url = URL.createObjectURL(new Blob([queue.shift()], { type: 'audio/wav' }))
+  playing = new Audio(url); volt.speaking(true)
+  playing.onended = playing.onerror = () => { URL.revokeObjectURL(url); playing = null; playNext() }
+  playing.play()
+}
+function stopAudio() { queue.length = 0; if (playing) { playing.pause(); playing = null } volt.speaking(false) }
+volt.on('audio', (buf) => { queue.push(buf); playNext() })
+volt.on('audio-stop', stopAudio)
+
+// ---------- мікрофон: натиснув = пишемо, ще раз = локальний whisper ----------
+let rec = null, chunks = []
+const mic = $('mic')
+mic.onclick = async () => {
+  if (rec) { rec.stop(); return }
+  stopAudio()
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  rec = new MediaRecorder(stream, { mimeType: 'audio/webm' }); chunks = []
+  rec.ondataavailable = (e) => chunks.push(e.data)
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop()); mic.classList.remove('on'); rec = null; volt.listening(false)
+    mic.classList.add('wait')
+    const note = add('tool', '· розпізнаю…')
+    const r = await volt.stt(await new Blob(chunks).arrayBuffer())
+    note.remove(); mic.classList.remove('wait')
+    if (typeof r === 'string' && r) send('🎙 ' + r, { voice: true }); else add('err', r?.error || 'не почув')
+  }
+  rec.start(); mic.classList.add('on'); volt.listening(true)
+}
+// Пробіл з порожнім полем = мікрофон
+document.addEventListener('keydown', (e) => { if (e.code === 'Space' && document.activeElement === inp && !inp.value) { e.preventDefault(); mic.click() } })
+grow()
+</script></body></html>

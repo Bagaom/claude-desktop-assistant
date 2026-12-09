@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head><body>
+<script>
+// Вухо Claude: постійно знімає мікрофон (з ехопридушенням браузера) і шле шматки по 128 мс у main.
+// Різати фрази (Silero VAD), шукати «Клод» і розпізнавати мову бере локальний voice/server.py.
+// Мікрофон не глушиться, поки Claude говорить: так його можна перебити голосом.
+// Нічого не йде в інтернет і не витрачає токенів.
+const RATE = 16000, FRAME = 2048            // 128 мс на шматок
+let paused = false, enabled = true
+
+volt.on('ear', (s) => { paused = !!s.paused; enabled = !!s.enabled })
+
+async function start() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+  const ctx = new AudioContext({ sampleRate: RATE })
+  const src = ctx.createMediaStreamSource(stream)
+  const proc = ctx.createScriptProcessor(FRAME, 1, 1)
+  src.connect(proc); proc.connect(ctx.destination)
+  proc.onaudioprocess = (e) => {
+    if (!enabled || paused) return
+    const x = e.inputBuffer.getChannelData(0)
+    const pcm = new Int16Array(x.length)
+    for (let i = 0; i < x.length; i++) pcm[i] = Math.max(-1, Math.min(1, x[i])) * 32767
+    volt.chunk(pcm.buffer)
+  }
+}
+start().catch((e) => volt.earError(String(e)))
+</script></body></html>

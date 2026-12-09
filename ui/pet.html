@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;background:transparent;overflow:hidden;user-select:none}
+  canvas{display:block;cursor:pointer}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// Помаранчевий піксельний звірок у стилі значка Claude Code.
+// Сітка 18x13 «пікселів», кожен U css-px; малюємо з devicePixelRatio для чіткості.
+const W = 110, H = 96, U = 5
+const c = document.getElementById('c'), g = c.getContext('2d')
+const dpr = window.devicePixelRatio || 1
+c.width = W * dpr; c.height = H * dpr; c.style.width = W + 'px'; c.style.height = H + 'px'
+g.scale(dpr, dpr); g.imageSmoothingEnabled = false
+
+const COL = {
+  body: '#d97757', light: '#e8957a', shine: '#f2b49c', shade: '#c4664a', deep: '#a8543b',
+  eye: '#1b1412', glint: '#ffffff', blush: '#f0a48a',
+}
+let mode = 'walk', dir = -1, t = 0
+let blink = 0, look = 0, lookT = 0, hop = 0, hover = false, wave = 0, sparks = []
+let idleT = 0            // кадрів без подій: зі спокоєм приходять позіхання й дрімота
+let yawn = 0, stretch = 0, sleepy = false, shake = 0, asking = false, bigHop = 0, dust = [], wasHop = 0
+let tilt = 0, tiltTarget = 0, doubleBlink = 0
+let dragOver = false, catchT = 0
+const poke = () => { idleT = 0; sleepy = false; yawn = 0; stretch = 0 }
+
+const OX = 10, OY = 26 // зсув сітки у вікні: місце над головою для іскор
+function px(x, y, col, w = 1, h = 1) { g.fillStyle = col; g.fillRect(OX + x * U, OY + y * U, w * U, h * U) }
+
+function drawBody(lift, squash) {
+  // тіло 14x8 зі зрізаними кутами, світло зверху, тінь знизу
+  const y0 = 1 + lift
+  g.save()
+  if (squash) { g.translate(OX + 9 * U, OY + 9 * U); g.scale(1 + squash, 1 - squash); g.translate(-(OX + 9 * U), -(OY + 9 * U)) }
+  px(3, y0, COL.body, 12, 1)
+  px(2, y0 + 1, COL.body, 14, 6)
+  px(3, y0 + 7, COL.body, 12, 1)
+  px(3, y0, COL.light, 12, 1)            // верхній відблиск
+  px(2, y0 + 1, COL.light, 1, 2)
+  px(4, y0 + 1, COL.shine, 3, 1)          // блік
+  px(2, y0 + 6, COL.shade, 14, 1)         // нижня тінь
+  px(3, y0 + 7, COL.deep, 12, 1)
+  px(15, y0 + 1, COL.shade, 1, 5)         // права грань
+  // руки-кнопочки
+  const wv = wave > 0 ? Math.round(Math.sin(t / 2)) : 0
+  px(0, y0 + 3, COL.body, 2, 2); px(0, y0 + 4, COL.shade, 2, 1)
+  if (wv || mode === 'speak' && (t >> 2) % 2 || asking || stretch > 0 || dragOver) { px(16, y0 + 1 - wv - (asking ? 1 : 0) - (stretch > 0 ? 2 : 0), COL.body, 2, 2); px(16, y0 + 2 - wv - (asking ? 1 : 0) - (stretch > 0 ? 2 : 0), COL.shade, 2, 1) }
+  else { px(16, y0 + 3, COL.body, 2, 2); px(16, y0 + 4, COL.shade, 2, 1) }
+  // очі: дивляться в бік руху або «роззираються»
+  const ex = mode === 'think' ? 0 : look
+  const ey = mode === 'think' ? -1 : 0
+  if (shake > 0) { // помилка: очі-«хрестики»
+    for (const x of [5, 11]) { px(x, y0 + 2, COL.eye); px(x + 1, y0 + 3, COL.eye); px(x, y0 + 4, COL.eye); px(x + 1, y0 + 2, COL.eye); px(x, y0 + 3, COL.eye); px(x + 1, y0 + 4, COL.eye) }
+  } else if (sleepy || yawn > 0 || stretch > 0) { px(5 + ex, y0 + 4, COL.eye, 2, 1); px(11 + ex, y0 + 4, COL.eye, 2, 1) }
+  else if (blink > 0) { px(5 + ex, y0 + 4, COL.eye, 2, 1); px(11 + ex, y0 + 4, COL.eye, 2, 1) }
+  else if (mode === 'listen' || dragOver) { px(5, y0 + 3, COL.eye, 2, 3); px(11, y0 + 3, COL.eye, 2, 3); px(5, y0 + 3, COL.glint); px(11, y0 + 3, COL.glint) }
+  else {
+    px(5 + ex, y0 + 2 + ey, COL.eye, 2, 3); px(11 + ex, y0 + 2 + ey, COL.eye, 2, 3)
+    px(5 + ex, y0 + 2 + ey, COL.glint); px(11 + ex, y0 + 2 + ey, COL.glint)
+  }
+  if (hover || mode === 'speak') { px(3, y0 + 5, COL.blush, 2, 1); px(13, y0 + 5, COL.blush, 2, 1) }
+  // «рот» під час мови
+if (mode === 'speak') { const o = (t >> 1) % 3; px(8, y0 + 5, COL.deep, 2, o ? 1 : 0.5) }
+  else if (dragOver) { px(8, y0 + 5, COL.deep, 2, 2) }
+  else if (yawn > 0) { const o = Math.sin((yawn / 30) * Math.PI); px(8, y0 + 5, COL.deep, 2, 1 + Math.round(o * 1.5)) }
+  else if (shake > 0) { px(7, y0 + 6, COL.deep, 4, 0.5) }
+  else if (asking) { px(8, y0 + 5, COL.deep, 2, 0.5) }
+  g.restore()
+}
+
+function drawLegs(phase, lift = 0) {
+  // 4 ніжки, при ході піднімаються парами
+  const xs = [3, 6, 11, 14]
+  xs.forEach((x, i) => {
+    const up = mode === 'walk' && ((i % 2) === phase) ? 1 : 0
+    px(x, 9 + lift, COL.shade, 1, 2 - up); px(x, 9 + lift, COL.deep, 1, 1)
+  })
+}
+
+function drawShadow(lift) {
+  const w = 46 - lift * 4
+  g.fillStyle = 'rgba(0,0,0,.22)'
+  g.beginPath(); g.ellipse(OX + 9 * U, OY + 11.3 * U, w, 4, 0, 0, Math.PI * 2); g.fill()
+}
+
+function drawThink() {
+  // три іскри по колу над головою
+  for (let i = 0; i < 3; i++) {
+    const a = t / 8 + i * 2.09
+    const x = W / 2 + Math.cos(a) * 26, y = 15 + Math.sin(a) * 6
+    const s = 3 + (Math.sin(t / 3 + i) + 1) * 1.2
+    g.fillStyle = i === 0 ? COL.shine : COL.body
+    g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), Math.round(s), Math.round(s))
+  }
+}
+
+function drawSleep() {
+  g.font = 'bold 14px monospace'; g.fillStyle = COL.shine
+  for (let i = 0; i < 3; i++) {
+    const p = ((t * 0.4 + i * 14) % 42) / 42
+    g.globalAlpha = Math.sin(p * Math.PI)
+    g.font = 'bold ' + (9 + i * 3) + 'px monospace'
+    g.fillText('z', W / 2 + 16 + i * 7 + p * 8, 24 - p * 22)
+  }
+  g.globalAlpha = 1
+}
+function drawAsk() {
+  const b = Math.sin(t / 4) * 2
+  g.fillStyle = '#fde68a'; g.font = 'bold 22px monospace'; g.fillText('?', W / 2 + 18, 22 + b)
+}
+function drawError() {
+  g.fillStyle = '#ef4444'; g.font = 'bold 20px monospace'
+  g.globalAlpha = 0.6 + 0.4 * Math.sin(t)
+  g.fillText('!', W / 2 - 24, 20); g.fillText('!', W / 2 + 14, 16)
+  g.globalAlpha = 1
+}
+function drawDust() {
+  dust = dust.filter((d) => d.life > 0)
+  for (const d of dust) { d.x += d.vx; d.y += d.vy; d.life--; g.globalAlpha = d.life / 14 * 0.6; g.fillStyle = '#bfb2aa'; g.fillRect(Math.round(d.x), Math.round(d.y), 3, 3) }
+  g.globalAlpha = 1
+}
+function landDust() { for (let i = 0; i < 8; i++) dust.push({ x: W / 2 + (i < 4 ? -1 : 1) * (14 + Math.random() * 10), y: OY + 11 * U, vx: (i < 4 ? -1 : 1) * (0.4 + Math.random() * 0.8), vy: -Math.random() * 0.5, life: 10 + Math.random() * 6 }) }
+
+function drawRing() {
+  // «лови!»: пунктирне коло навколо, що пульсує й крутиться
+  const r = 46 + Math.sin(t / 3) * 3
+  g.save(); g.strokeStyle = COL.body; g.lineWidth = 3; g.setLineDash([7, 6]); g.lineDashOffset = -t * 1.5
+  g.globalAlpha = 0.55 + 0.35 * Math.sin(t / 4)
+  g.beginPath(); g.arc(W / 2, OY + 6 * U, r, 0, Math.PI * 2); g.stroke(); g.restore()
+  g.fillStyle = COL.shine; g.font = 'bold 18px monospace'; g.globalAlpha = 0.5 + 0.5 * Math.sin(t / 3)
+  g.fillText('↓', W / 2 - 6, 18 + Math.sin(t / 3) * 3); g.globalAlpha = 1
+}
+
+function drawListen() {
+  // хвилі звуку з обох боків
+  g.strokeStyle = COL.body; g.lineWidth = 2; g.lineCap = 'round'
+  for (let i = 0; i < 3; i++) {
+    const r = 6 + ((t * 0.6 + i * 6) % 18), a = 1 - r / 24
+    g.globalAlpha = Math.max(0, a)
+    g.beginPath(); g.arc(W / 2, 22, r, Math.PI * 1.15, Math.PI * 1.85); g.stroke()
+  }
+  g.globalAlpha = 1
+}
+
+function drawSparks() {
+  sparks = sparks.filter((s) => s.life > 0)
+  for (const s of sparks) {
+    s.x += s.vx; s.y += s.vy; s.vy += 0.15; s.life--
+    g.globalAlpha = Math.min(1, s.life / 10); g.fillStyle = s.col
+    g.fillRect(Math.round(s.x), Math.round(s.y), 3, 3)
+  }
+  g.globalAlpha = 1
+}
+function burst() {
+  for (let i = 0; i < 14; i++) sparks.push({ x: W / 2, y: 30, vx: (Math.random() - .5) * 4, vy: -Math.random() * 3 - 1, life: 26 + Math.random() * 10, col: [COL.shine, COL.body, COL.light][i % 3] })
+}
+
+function frame() {
+  t++
+if (blink > 0) blink--; else if (Math.random() < 0.012) { blink = 3; if (Math.random() < 0.25) doubleBlink = 8 }
+  if (doubleBlink > 0 && --doubleBlink === 4) blink = 3
+  if (shake > 0) shake--
+  if (yawn > 0) yawn--
+  if (stretch > 0) stretch--
+  if (bigHop > 0) bigHop--
+  // спокій: через ~12 с позіхає, ще через ~15 с дрімає; ходьба й діяльність скидають таймер
+  if (mode === 'idle' && !asking) {
+    idleT++
+    if (idleT === 240 || idleT === 900) yawn = 30
+    if (idleT === 420 && Math.random() < 0.7) stretch = 26
+    if (idleT > 700) sleepy = true
+  } else poke()
+  if (asking && mode !== 'idle') idleT = 0
+  if (wave > 0) wave--
+  if (hop > 0) hop--
+  // очі: в бік руху на ходу, роззирання в спокої
+  if (mode === 'walk') look = dir > 0 ? 1 : -1
+  else if (--lookT <= 0) { look = [-1, 0, 1][Math.floor(Math.random() * 3)]; lookT = 40 + Math.random() * 80 }
+
+  g.clearRect(0, 0, W, H)
+  const phase = (t >> 2) % 2
+  let lift = 0, squash = 0
+  if (mode === 'walk') lift = phase ? 0 : -0.2
+  if (mode === 'think') lift = Math.sin(t / 5) * 0.3
+  if (mode === 'idle') squash = Math.sin(t / 18) * 0.015      // дихання
+  if (mode === 'speak') squash = Math.sin(t / 2) * 0.02
+if (hop > 0) lift = -Math.sin((hop / 14) * Math.PI) * 2.4
+  if (bigHop > 0) lift = -Math.sin((bigHop / 22) * Math.PI) * 4.2
+  if (sleepy) squash = Math.sin(t / 26) * 0.03            // повільне дихання
+  if (yawn > 0) squash = Math.sin((yawn / 30) * Math.PI) * 0.045
+  if (stretch > 0) squash = -Math.sin((stretch / 26) * Math.PI) * 0.06
+  if (asking) lift += Math.sin(t / 6) * 0.15
+  if (dragOver) { idleT = 0; wave = 30; if (t % 18 === 0) hop = 7 }
+  if (catchT > 0) { squash = -Math.sin((catchT / 16) * Math.PI) * 0.12; catchT-- }
+  // м'який нахил: на ході хилиться в бік руху, плавно повертається
+  tiltTarget = mode === 'walk' ? dir * 0.05 : 0
+  tilt += (tiltTarget - tilt) * 0.2
+  // пил при приземленні після стрибка
+  if ((hop > 0 || bigHop > 0) !== (wasHop > 0)) { if (!(hop > 0 || bigHop > 0)) landDust() }
+  wasHop = (hop > 0 || bigHop > 0) ? 1 : 0
+
+  drawShadow(-lift)
+  g.save()
+  if (tilt || shake > 0) { g.translate(W / 2, OY + 10 * U); g.rotate(tilt + (shake > 0 ? Math.sin(t * 2.2) * 0.07 : 0)); g.translate(-W / 2, -(OY + 10 * U)) }
+  // віддзеркалення не потрібне: звірок симетричний, напрям показують очі
+  drawLegs(phase, (hop > 0 || bigHop > 0) ? lift : 0)
+  drawBody(lift, squash)
+  g.restore()
+  if (mode === 'think') drawThink()
+  if (dragOver) drawRing()
+  if (sleepy) drawSleep()
+  if (asking) drawAsk()
+  if (shake > 0) drawError()
+  drawDust()
+  if (mode === 'think' && t % 5 === 0) sparks.push({ x: W / 2 + (Math.random() - .5) * 40, y: 26, vx: (Math.random() - .5) * 1.2, vy: -1.4 - Math.random(), life: 18, col: COL.shine })
+  if (mode === 'listen') drawListen()
+  if (mode === 'record' && (t >> 3) % 2) { g.fillStyle = '#ef4444'; g.beginPath(); g.arc(W - 16, 14, 6, 0, Math.PI * 2); g.fill() } // запис
+  drawSparks()
+}
+setInterval(frame, 50)
+
+let prevMode = mode
+volt.on('mode', (m) => {
+  poke()
+  if (prevMode === 'think' && m !== 'think' && m !== 'listen') { if (!shake) { bigHop = 22; wave = 30 } burst() } // відповів: великий стрибок з радості
+  if (m === 'listen' && prevMode !== 'listen') hop = 8
+  prevMode = mode = m
+})
+volt.on('dir', (d) => { dir = d })
+// Перетягнули щось на звірка: файл, папка, посилання, текст, картинка
+function endDrag() { if (dragOver) { dragOver = false; volt.petDragOver(false) } }
+for (const ev of ['dragenter', 'dragover']) document.addEventListener(ev, (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!dragOver) { dragOver = true; poke(); volt.petDragOver(true) } })
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) endDrag() })
+document.addEventListener('drop', async (e) => {
+  e.preventDefault(); endDrag()
+  const dt = e.dataTransfer
+  const paths = [], blobs = []
+  for (const f of [...(dt.files || [])]) {
+    const p = volt.pathOf(f)
+    if (p) paths.push(p)
+    else if (/^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 10 * 1024 * 1024) {
+      const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(f) })
+      blobs.push({ mime: f.type, b64 })
+    }
+  }
+  let text = dt.getData('text/uri-list') || dt.getData('text/plain') || ''
+  text = text.split('\n').filter((l) => l && !l.startsWith('#')).join('\n').trim()
+  if (paths.length) text = '' // файли з Провідника: текст-дубль не потрібен
+  catchT = 16; burst(); poke()
+  volt.petDropped({ paths, blobs, text })
+})
+
+volt.on('wake', () => { poke(); hop = 12; wave = 30; burst() }) // почув «Клод»
+volt.on('fx', (n) => {
+  poke()
+  if (n === 'error') { shake = 28; asking = false }
+  if (n === 'ask') asking = true
+  if (n === 'asked') { asking = false; hop = 8 }
+})
+
+// Клік = чат, перетягування = переносимо, наведення = махає рукою
+let down = null, moved = false
+c.addEventListener('mouseenter', () => { poke(); hover = true; wave = 30 })
+c.addEventListener('mouseleave', () => { hover = false })
+c.addEventListener('mousedown', (e) => { down = { x: e.screenX, y: e.screenY }; moved = false })
+window.addEventListener('mousemove', (e) => {
+  if (!down) return
+  const dx = e.screenX - down.x, dy = e.screenY - down.y
+  if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return
+  moved = true
+  volt.drag(dx, dy)
+  down = { x: e.screenX, y: e.screenY }
+})
+window.addEventListener('mouseup', () => {
+  if (down && !moved) { poke(); hop = 10; volt.click() }
+  if (moved) volt.drop()
+  down = null
+})
+frame()
+</script></body></html>

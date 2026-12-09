@@ -1,0 +1,25 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
+
+contextBridge.exposeInMainWorld('volt', {
+  click: () => ipcRenderer.send('pet-click'),
+  drag: (dx, dy) => ipcRenderer.send('pet-drag', { dx, dy }),
+  drop: () => ipcRenderer.send('pet-drop'),
+  hide: () => ipcRenderer.send('chat-hide'),
+  newSession: () => ipcRenderer.send('new-session'),
+  stop: () => ipcRenderer.send('stop'),
+  answer: (id, ok) => ipcRenderer.send('answer', { id, ok }),
+  send: (text, opts) => ipcRenderer.invoke('send', text, opts),
+  stt: (buf) => ipcRenderer.invoke('stt', buf),
+  settings: (patch) => ipcRenderer.invoke('settings', patch),
+  listening: (on) => ipcRenderer.send('listening', on),
+  speaking: (on) => ipcRenderer.send('speaking', on),
+  chunk: (buf) => ipcRenderer.send('chunk', buf),
+  earError: (e) => ipcRenderer.send('ear-error', e),
+  duck: (on) => ipcRenderer.send('duck', on),
+  petDragOver: (on) => ipcRenderer.send('pet-drag-over', on),
+  petDropped: (p) => ipcRenderer.send('pet-dropped', p),
+  dictate: () => ipcRenderer.send('dictate'),
+  pathOf: (f) => { try { return webUtils.getPathForFile(f) } catch { return '' } },
+  learn: (name) => ipcRenderer.send('learn', name),
+  on: (ch, fn) => ipcRenderer.on(ch, (_e, d) => fn(d)),
+})
